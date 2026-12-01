@@ -1,14 +1,30 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl } from "@angular/forms";
 
 import { ApiService } from "@bitwarden/common/abstractions/api.service";
+import { translateWith } from "@bitwarden/common/billing/keykeeper/plan-words";
 import { FileDownloadService } from "@bitwarden/common/platform/abstractions/file-download/file-download.service";
+import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { plainErrorMessage } from "@bitwarden/common/platform/keykeeper/plain-errors";
-import { ToastService } from "@bitwarden/components";
+import { DialogService, ToastService } from "@bitwarden/components";
 
 import { SharedModule } from "../../shared";
 
+import {
+  ownCompanyChange,
+  ownCompanyChoices,
+  ownCompanyLine,
+  setOwnCompany,
+} from "./msp-own-company";
 import {
   dayLabel,
   getMspSeats,
@@ -27,7 +43,8 @@ import {
  * client's line is its seat-days and its prorated seats (seat-days over the
  * days in the month), with its peak beside them and today's in this month,
  * then the totals; and the same as a CSV file. See DESIGN.md, "Seats by
- * client".
+ * client". Where the server has it, also where the MSP's own company stands
+ * this month, and which client that is (DESIGN.md, "An MSP's own company").
  */
 @Component({
   selector: "app-keykeeper-msp-seats",
@@ -39,6 +56,31 @@ import {
         <h2 bitTypography="h3">Seats</h2>
         <p bitTypography="body2" data-testid="msp-seats-what-counts">{{ whatCounts }}</p>
         <p bitTypography="body2" data-testid="msp-seats-how-billed">{{ billed(s) }}</p>
+        @if (ownLine(); as line) {
+          <p bitTypography="body2" data-testid="msp-seats-own-company">{{ line }}</p>
+        }
+        @if (s.ownCompany && s.thisMonth) {
+          <form class="tw-mb-4 tw-flex tw-flex-wrap tw-items-end tw-gap-4" (submit)="save($event)">
+            <bit-form-field disableMargin class="tw-w-72 tw-max-w-full">
+              <bit-label>{{ "keykeeperMspOwnCompany" | i18n }}</bit-label>
+              <select bitInput [formControl]="ownCompany">
+                <option value="">{{ "none" | i18n }}</option>
+                @for (c of choices(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </bit-form-field>
+            <button
+              bitButton
+              buttonType="secondary"
+              type="submit"
+              [attr.aria-label]="'keykeeperMspOwnSave' | i18n"
+              [disabled]="saving()"
+            >
+              {{ "save" | i18n }}
+            </button>
+          </form>
+        }
         <div class="tw-flex tw-flex-wrap tw-items-end tw-gap-4">
           <bit-form-field disableMargin class="tw-w-72 tw-max-w-full">
             <bit-label>Month</bit-label>
@@ -115,11 +157,23 @@ import {
 })
 export class KeykeeperMspSeatsComponent {
   readonly mspId = input.required<string>();
+  /** The MSP's own company changed, which is in its Activity. */
+  readonly changed = output<void>();
 
   protected readonly seats = signal<MspSeats | null>(null);
   protected readonly thisMonth = signal<string | null>(null);
   protected readonly downloading = signal(false);
   protected readonly month = new FormControl("", { nonNullable: true });
+  protected readonly ownCompany = new FormControl("", { nonNullable: true });
+  protected readonly saving = signal(false);
+  protected readonly ownLine = computed(() => {
+    const seats = this.seats();
+    return seats == null ? null : ownCompanyLine(seats, translateWith(this.i18nService));
+  });
+  protected readonly choices = computed(() => {
+    const seats = this.seats();
+    return seats == null ? [] : ownCompanyChoices(seats);
+  });
   protected readonly whatCounts = WHAT_COUNTS;
   protected readonly label = monthLabel;
   protected readonly day = dayLabel;
@@ -130,6 +184,8 @@ export class KeykeeperMspSeatsComponent {
     private readonly apiService: ApiService,
     private readonly fileDownloadService: FileDownloadService,
     private readonly toastService: ToastService,
+    private readonly dialogService: DialogService,
+    private readonly i18nService: I18nService,
   ) {
     effect(() => {
       const id = this.mspId();
@@ -155,6 +211,9 @@ export class KeykeeperMspSeatsComponent {
       }
       this.seats.set(seats);
       this.month.setValue(seats.month, { emitEvent: false });
+      if (seats.thisMonth) {
+        this.ownCompany.setValue(seats.ownCompany?.id ?? "");
+      }
     } catch (e) {
       if (month == null) {
         // An older server, or someone who isn't an MSP admin: no section.
@@ -166,6 +225,46 @@ export class KeykeeperMspSeatsComponent {
         variant: "error",
         message: plainErrorMessage(e),
       });
+    }
+  }
+
+  /** Says what the change means for this month, and makes it once they agree. */
+  protected async save(event: Event) {
+    event.preventDefault();
+    const seats = this.seats();
+    const id = this.ownCompany.value;
+    const current = seats?.ownCompany?.id ?? "";
+    if (seats == null || id === current) {
+      return;
+    }
+    const chosen = this.choices().find((c) => c.id === id) ?? null;
+    const t = translateWith(this.i18nService);
+    this.saving.set(true);
+    try {
+      const { title, content } = ownCompanyChange(seats, chosen, t);
+      const confirmed = await this.dialogService.openSimpleDialog({
+        title,
+        content,
+        acceptButtonText: this.i18nService.t("save"),
+        type: "warning",
+      });
+      if (!confirmed) {
+        this.ownCompany.setValue(current);
+        return;
+      }
+      await setOwnCompany(this.apiService, this.mspId(), chosen?.id ?? null);
+      this.toastService.showToast({
+        variant: "success",
+        message:
+          chosen == null ? t("keykeeperMspOwnCleared") : t("keykeeperMspOwnMarked", chosen.name),
+      });
+      this.changed.emit();
+      await this.load(this.mspId());
+    } catch (e) {
+      this.ownCompany.setValue(current);
+      this.toastService.showToast({ variant: "error", message: plainErrorMessage(e) });
+    } finally {
+      this.saving.set(false);
     }
   }
 

@@ -18,6 +18,8 @@ const november: KeykeeperPlanInvoice = {
   amountCents: 1556,
   currency: "usd",
   state: "invoiced",
+  ownFreeSeatDays: 0,
+  ownFreeSeats: 0,
 };
 
 function plan(fields: Partial<KeykeeperPlanEnforced>): KeykeeperPlanEnforced {
@@ -59,6 +61,10 @@ describe("a plan's invoices", () => {
       { currency: "USD" },
       { currency: "dollars" },
       { state: "paid" },
+      { ownFreeSeatDays: -1 },
+      { ownFreeSeatDays: 1.5 },
+      { ownFreeSeats: "10.00" },
+      { ownFreeSeats: -1 },
     ] as Record<string, unknown>[]) {
       expect(planInvoicesFrom({ invoices: [{ ...november, ...bad }] })).toEqual([]);
     }
@@ -95,6 +101,7 @@ describe("a plan's invoices", () => {
         price: "$1.50",
         amount: "$15.56",
         state: "Invoiced",
+        ownFree: null,
       },
       {
         month: "October 2026",
@@ -104,6 +111,7 @@ describe("a plan's invoices", () => {
         price: "$1.50",
         amount: "$5.81",
         state: "Being invoiced",
+        ownFree: null,
       },
     ]);
     // Two decimals always, as the seat report shows them.
@@ -115,6 +123,20 @@ describe("a plan's invoices", () => {
       month: "November 2026",
       amount: "$15.56",
     });
+  });
+
+  it("have an MSP's own company's free seats as a line of their own at zero, and none from an older server", () => {
+    const free = { ...november, ownFreeSeatDays: 300, ownFreeSeats: 10 };
+    expect(planInvoicesFrom({ invoices: [free] })).toEqual([free]);
+    expect(invoiceRows([free], translate, "en-US")[0]).toMatchObject({
+      seatDays: "311",
+      amount: "$15.56",
+      ownFree: { seatDays: "300", prorated: "10.00", price: "$0.00", amount: "$0.00" },
+    });
+    const older: Partial<KeykeeperPlanInvoice> = { ...november };
+    delete older.ownFreeSeatDays;
+    delete older.ownFreeSeats;
+    expect(planInvoicesFrom({ invoices: [older] })).toEqual([november]);
   });
 
   it("are listed for whoever may pay for a plan billed by the day", () => {

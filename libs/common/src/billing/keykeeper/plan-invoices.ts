@@ -28,10 +28,20 @@ export type KeykeeperPlanInvoice = {
   currency: string;
   /** Whether the payment provider has it yet. */
   state: "invoiced" | "pending";
+  /**
+   * The MSP's own company's seat-days that month left unbilled, and those
+   * prorated: not in the figures above, but a line of their own at zero. 0
+   * with none, and from an older server.
+   */
+  ownFreeSeatDays: number;
+  ownFreeSeats: number;
 };
 
 const whole = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** A figure an older server doesn't send, which is then 0. */
+const orZero = (value: unknown) => value ?? 0;
 
 /**
  * The invoices as the server sent them. One that doesn't read is left out,
@@ -44,6 +54,8 @@ export function planInvoicesFrom(value: unknown): KeykeeperPlanInvoice[] {
   }
   return list.flatMap((item): KeykeeperPlanInvoice[] => {
     const v = (item ?? {}) as Record<string, unknown>;
+    const ownFreeSeatDays = orZero(v.ownFreeSeatDays);
+    const ownFreeSeats = orZero(v.ownFreeSeats);
     if (
       typeof v.month !== "string" ||
       !/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month) ||
@@ -57,7 +69,11 @@ export function planInvoicesFrom(value: unknown): KeykeeperPlanInvoice[] {
       !whole(v.amountCents) ||
       typeof v.currency !== "string" ||
       !/^[a-z]{3}$/.test(v.currency) ||
-      (v.state !== "invoiced" && v.state !== "pending")
+      (v.state !== "invoiced" && v.state !== "pending") ||
+      !whole(ownFreeSeatDays) ||
+      typeof ownFreeSeats !== "number" ||
+      !Number.isFinite(ownFreeSeats) ||
+      ownFreeSeats < 0
     ) {
       return [];
     }
@@ -72,6 +88,8 @@ export function planInvoicesFrom(value: unknown): KeykeeperPlanInvoice[] {
         amountCents: v.amountCents,
         currency: v.currency,
         state: v.state,
+        ownFreeSeatDays,
+        ownFreeSeats,
       },
     ];
   });
@@ -95,6 +113,8 @@ export type InvoiceRow = {
   price: string;
   amount: string;
   state: string;
+  /** The MSP's own company's free seats, a line of their own at zero; null with none. */
+  ownFree: { seatDays: string; prorated: string; price: string; amount: string } | null;
 };
 
 /** Money in a locale: "$1.50". An unknown locale falls back to US English. */
@@ -151,6 +171,15 @@ export function invoiceRows(
       state: t(
         invoice.state === "invoiced" ? "keykeeperPlanInvoiceSent" : "keykeeperPlanInvoicePending",
       ),
+      ownFree:
+        invoice.ownFreeSeatDays > 0
+          ? {
+              seatDays: String(invoice.ownFreeSeatDays),
+              prorated: invoice.ownFreeSeats.toFixed(2),
+              price: inMoney(0),
+              amount: inMoney(0),
+            }
+          : null,
     };
   });
 }

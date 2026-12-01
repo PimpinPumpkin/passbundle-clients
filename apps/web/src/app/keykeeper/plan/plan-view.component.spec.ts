@@ -255,6 +255,26 @@ describe("KeykeeperPlanViewComponent", () => {
       expect(button().nativeElement.textContent.trim()).toBe("Manage payment");
     });
 
+    it("lists an MSP's own company's free seats under their month, at zero", async () => {
+      const [november, october] = invoices.invoices;
+      await renderWith(
+        { invoices: [{ ...november, ownFreeSeatDays: 300, ownFreeSeats: 10 }, october] },
+        plan({ plan: "msp", storageGb: null, canPay: true }),
+        pool,
+      );
+      expect(rows().length).toBe(2);
+      const free = fixture.debugElement.queryAll(
+        By.css('[data-testid="keykeeper-plan-invoice-own-company"]'),
+      );
+      expect(
+        free.map((row) =>
+          row
+            .queryAll(By.css("td"))
+            .map((cell) => (cell.nativeElement as HTMLElement).textContent?.trim()),
+        ),
+      ).toEqual([["Your own company", "300", "10.00", "$0.00", "$0.00", ""]]);
+    });
+
     it("says there are none yet, and offers to add a card", async () => {
       await renderWith(
         { invoices: [] },

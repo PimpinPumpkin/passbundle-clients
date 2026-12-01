@@ -21,6 +21,36 @@ export type MspClientSeats = {
   most: number;
   /** Today's, this month only and only for a client now. */
   today: number | null;
+  /**
+   * This month, for a client the pool covers now, where an MSP's own company
+   * can be free: whether the month can still count for it, if it's marked now
+   * and stays marked.
+   */
+  markCounts?: boolean;
+};
+
+/**
+ * The MSP's own company in a month, where the server has this (DESIGN.md,
+ * "An MSP's own company"). Seats are prorated, on the days the bill counts.
+ */
+export type MspOwnCompany = {
+  /** This month, the client marked now; in an earlier one, the client the month counted for. */
+  id: string | null;
+  name: string | null;
+  /** Whether the month counts for it: so far, this month. */
+  counts: boolean;
+  /** The other clients' seats it takes. */
+  seatsNeeded: number;
+  /** How many of the other clients' seats there are for each free one. */
+  ratio: number;
+  /** How many of the month's first days aren't billed. */
+  freeDays: number;
+  otherSeats: number;
+  /** This month only: what `otherSeats` comes to at its end at today's count. */
+  otherSeatsExpected: number | null;
+  /** Its own seats, and how many of them are free. */
+  seats: number;
+  freeSeats: number;
 };
 
 export type MspSeats = {
@@ -35,6 +65,8 @@ export type MspSeats = {
   through: string;
   clients: MspClientSeats[];
   totals: { seatDays: number; prorated: number; most: number; today: number | null };
+  /** Only where plans are enforced and the server's number of seats isn't 0. */
+  ownCompany?: MspOwnCompany;
 };
 
 /** What the console says counts as a seat. */

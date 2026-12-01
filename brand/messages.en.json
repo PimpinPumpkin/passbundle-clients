@@ -2521,5 +2521,240 @@
         "example": "Acme Dental"
       }
     }
+  },
+  "keykeeperMspOwnCompany": {
+    "message": "Your own company"
+  },
+  "keykeeperMspOwnSave": {
+    "message": "Save your own company"
+  },
+  "keykeeperMspOwnSoFar": {
+    "message": "Your other clients come to $SEATS$ seats so far in $MONTH$, of the $NEEDED$ needed.",
+    "placeholders": {
+      "seats": {
+        "content": "$1",
+        "example": "19.35"
+      },
+      "month": {
+        "content": "$2",
+        "example": "December"
+      },
+      "needed": {
+        "content": "$3",
+        "example": "50"
+      }
+    }
+  },
+  "keykeeperMspOwnCountsFrom": {
+    "message": "Only days from $DAY$ count, since earlier ones aren't billed.",
+    "placeholders": {
+      "day": {
+        "content": "$1",
+        "example": "December 16"
+      }
+    }
+  },
+  "keykeeperMspOwnExpected": {
+    "message": "At today's count they'd end the month at $SEATS$.",
+    "placeholders": {
+      "seats": {
+        "content": "$1",
+        "example": "60.00"
+      }
+    }
+  },
+  "keykeeperMspOwnNone": {
+    "message": "In a month when they reach it, your own company's seats are free, up to one for every $RATIO$ of theirs. Choose your own company below.",
+    "placeholders": {
+      "ratio": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "keykeeperMspOwnNotAllMonth": {
+    "message": "$COMPANY$ wasn't marked for all of $MONTH$, so its seats are billed this month.",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      },
+      "month": {
+        "content": "$2",
+        "example": "December"
+      }
+    }
+  },
+  "keykeeperMspOwnWouldBeFree": {
+    "message": "That's enough for $COMPANY$'s seats to be free this month if it stays marked, up to one for every $RATIO$ of theirs.",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      },
+      "ratio": {
+        "content": "$2",
+        "example": "5"
+      }
+    }
+  },
+  "keykeeperMspOwnWouldBeBilled": {
+    "message": "That isn't enough, so $COMPANY$'s seats would be billed this month.",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnFree": {
+    "message": "That's enough, so $COMPANY$'s seats are free this month if it stays marked.",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnPartFree": {
+    "message": "That's enough, so $FREE$ of $COMPANY$'s $SEATS$ seats so far are free this month if it stays marked.",
+    "placeholders": {
+      "free": {
+        "content": "$1",
+        "example": "10.00"
+      },
+      "company": {
+        "content": "$2",
+        "example": "Northwind"
+      },
+      "seats": {
+        "content": "$3",
+        "example": "12.50"
+      }
+    }
+  },
+  "keykeeperMspOwnCap": {
+    "message": "At most one is free for every $RATIO$ of your other clients' seats.",
+    "placeholders": {
+      "ratio": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "keykeeperMspOwnNothingBilled": {
+    "message": "Nothing is billed for $MONTH$, your own company's seats included.",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "December"
+      }
+    }
+  },
+  "keykeeperMspOwnPast": {
+    "message": "$FREE$ of $COMPANY$'s seats were free in $MONTH$, as your own company's.",
+    "placeholders": {
+      "free": {
+        "content": "$1",
+        "example": "10.37"
+      },
+      "company": {
+        "content": "$2",
+        "example": "Northwind"
+      },
+      "month": {
+        "content": "$3",
+        "example": "November 2026"
+      }
+    }
+  },
+  "keykeeperMspOwnMarkTitle": {
+    "message": "Make $COMPANY$ your own company?",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnClearTitle": {
+    "message": "Stop marking $COMPANY$ as your own company?",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnCanCount": {
+    "message": "$MONTH$ can count for $COMPANY$ if it stays marked until the month ends (UTC).",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "December"
+      },
+      "company": {
+        "content": "$2",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnBilled": {
+    "message": "$COMPANY$'s seats are billed for all of $MONTH$.",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      },
+      "month": {
+        "content": "$2",
+        "example": "December"
+      }
+    }
+  },
+  "keykeeperMspOwnNeither": {
+    "message": "Changing it partway through $MONTH$ means neither $OLD$ nor $COMPANY$ is free this month: both are billed.",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "December"
+      },
+      "old": {
+        "content": "$2",
+        "example": "Northwind"
+      },
+      "company": {
+        "content": "$3",
+        "example": "Acme Dental"
+      }
+    }
+  },
+  "keykeeperMspOwnFromNext": {
+    "message": "$MONTH$ is the first month that can count for $COMPANY$, if it's marked for all of it (UTC).",
+    "placeholders": {
+      "month": {
+        "content": "$1",
+        "example": "January"
+      },
+      "company": {
+        "content": "$2",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnOwnersSee": {
+    "message": "The owners of each client this changes can see it."
+  },
+  "keykeeperMspOwnMarked": {
+    "message": "$COMPANY$ is now your own company",
+    "placeholders": {
+      "company": {
+        "content": "$1",
+        "example": "Northwind"
+      }
+    }
+  },
+  "keykeeperMspOwnCleared": {
+    "message": "No client is your own company now"
   }
 }

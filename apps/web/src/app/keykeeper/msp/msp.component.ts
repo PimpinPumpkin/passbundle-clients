@@ -767,7 +767,7 @@ const CLIENT_FEATURES = {
         />
 
         @if (m.role === "admin") {
-          <app-keykeeper-msp-seats [mspId]="m.id" />
+          <app-keykeeper-msp-seats [mspId]="m.id" (changed)="reload(m.id)" />
           <app-keykeeper-msp-site-fixes [mspId]="m.id" />
           <div class="tw-mt-8">
             <app-keykeeper-event-streaming

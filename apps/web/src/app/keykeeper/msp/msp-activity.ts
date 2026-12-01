@@ -145,6 +145,11 @@ export function describeEvent(
         : `${org} joined as a client (${actor}); its owner confirms your staff there`;
     case "client_moved_away":
       return `${org} moved to another MSP (${actor})`;
+    // Keykeeper: DESIGN.md, "An MSP's own company".
+    case "own_company_marked":
+      return `${actor} marked ${org} as the MSP's own company`;
+    case "own_company_cleared":
+      return `${actor} stopped marking ${org} as the MSP's own company`;
     // Keykeeper: the client took one of the MSP's people out itself; they stay
     // out (DESIGN.md, "Offboarding"). No actor means the client's directory.
     case "client_removed_staff":
@@ -283,6 +288,10 @@ export function describeClientEvent(e: ClientMspEvent, mspName: string): string 
       return `${actor} sent your organization a template from ${mspName}`;
     case "templates_collection_set":
       return `${actor} made your organization's Templates folder, for ${mspName}'s templates`;
+    case "own_company_marked":
+      return `${actor} marked your organization as ${mspName}'s own company`;
+    case "own_company_cleared":
+      return `${actor} stopped marking your organization as ${mspName}'s own company`;
     default:
       // A newer server's, which this page has no sentence for yet.
       return `${readableCode(e.event)} (by ${actor})`;
