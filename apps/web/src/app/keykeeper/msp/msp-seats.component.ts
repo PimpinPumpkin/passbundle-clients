@@ -64,7 +64,7 @@ import {
             <bit-form-field disableMargin class="tw-w-72 tw-max-w-full">
               <bit-label>{{ "keykeeperMspOwnCompany" | i18n }}</bit-label>
               <select bitInput [formControl]="ownCompany">
-                <option value="">{{ "none" | i18n }}</option>
+                <option value="">{{ "keykeeperMspOwnNoCompany" | i18n }}</option>
                 @for (c of choices(); track c.id) {
                   <option [value]="c.id">{{ c.name }}</option>
                 }

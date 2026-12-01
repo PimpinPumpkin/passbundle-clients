@@ -1,3 +1,6 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { mock, MockProxy } from "jest-mock-extended";
 
@@ -10,10 +13,25 @@ import { DialogService, ToastService } from "@bitwarden/components";
 import { MspSeats } from "./msp-seats";
 import { KeykeeperMspSeatsComponent } from "./msp-seats.component";
 
-/** Ours from brand/messages.en.json (a key that isn't there fails), upstream's as their keys. */
+/** Upstream's English messages in the web vault. */
+const upstream: Record<string, { message: string }> = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "../../../locales/en/messages.json"), "utf8"),
+);
+
+/**
+ * Ours from brand/messages.en.json and upstream's from the web vault's own
+ * messages. A key that isn't there fails: the app would show nothing for it.
+ */
 const keykeeperI18n = {
-  t: (key: string, ...values: string[]) =>
-    key.startsWith("keykeeper") ? translate(key, ...values) : key,
+  t: (key: string, ...values: string[]) => {
+    if (key.startsWith("keykeeper")) {
+      return translate(key, ...values);
+    }
+    if (upstream[key] == null) {
+      throw new Error(`The web vault has no message "${key}"`);
+    }
+    return upstream[key].message;
+  },
   translationLocale: "en-US",
 };
 
@@ -130,7 +148,7 @@ describe("KeykeeperMspSeatsComponent, an MSP's own company", () => {
     );
     expect(select().value).toBe("n");
     expect([...select().options].map((o) => [o.value, o.textContent!.trim()])).toEqual([
-      ["", "none"],
+      ["", "None"],
       ["n", "Northwind"],
       ["a", "Acme Dental"],
     ]);

@@ -2525,6 +2525,9 @@
   "keykeeperMspOwnCompany": {
     "message": "Your own company"
   },
+  "keykeeperMspOwnNoCompany": {
+    "message": "None"
+  },
   "keykeeperMspOwnSave": {
     "message": "Save your own company"
   },
