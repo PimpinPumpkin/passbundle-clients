@@ -342,6 +342,15 @@ describe("MSP activity sentences", () => {
     );
   });
 
+  it("says which client is marked as the MSP's own company, and which no longer is", () => {
+    expect(describeEvent(event({ event: "own_company_marked" }))).toBe(
+      "ana@northwind.test marked Acme Dental as the MSP's own company",
+    );
+    expect(describeEvent(event({ event: "own_company_cleared" }))).toBe(
+      "ana@northwind.test stopped marking Acme Dental as the MSP's own company",
+    );
+  });
+
   it("reads an event it has no sentence for yet, never as the bare code", () => {
     expect(describeEvent(event({ event: "client_seat_report" }))).toBe(
       "Client seat report in Acme Dental (by ana@northwind.test)",
@@ -443,6 +452,14 @@ describe("What the MSP did, as the client's own people read it", () => {
     [
       { event: "templates_collection_set", detail: "collection-1" },
       "ana@northwind.test made your organization's Templates folder, for Northwind IT's templates",
+    ],
+    [
+      { event: "own_company_marked" },
+      "ana@northwind.test marked your organization as Northwind IT's own company",
+    ],
+    [
+      { event: "own_company_cleared" },
+      "ana@northwind.test stopped marking your organization as Northwind IT's own company",
     ],
   ])("%j", (fields, sentence) => {
     expect(describeClientEvent(clientEvent(fields), "Northwind IT")).toBe(sentence);

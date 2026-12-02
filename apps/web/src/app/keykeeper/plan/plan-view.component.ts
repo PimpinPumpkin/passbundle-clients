@@ -135,6 +135,16 @@ import { planInvoices, providerPageAddress } from "./plan-api";
                     <td bitCell>{{ row.amount }}</td>
                     <td bitCell>{{ row.state }}</td>
                   </tr>
+                  @if (row.ownFree; as free) {
+                    <tr bitRow data-testid="keykeeper-plan-invoice-own-company">
+                      <td bitCell>{{ "keykeeperMspOwnCompany" | i18n }}</td>
+                      <td bitCell>{{ free.seatDays }}</td>
+                      <td bitCell>{{ free.prorated }}</td>
+                      <td bitCell>{{ free.price }}</td>
+                      <td bitCell>{{ free.amount }}</td>
+                      <td bitCell></td>
+                    </tr>
+                  }
                 }
               </ng-template>
             </bit-table>
