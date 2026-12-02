@@ -24,6 +24,14 @@ import { isAtRiskPasswordNotification } from "./utils";
 
 let notificationBarIframeInitData: NotificationBarIframeInitData = {};
 let windowMessageOrigin: string;
+/**
+ * Keykeeper: counts what the bar was asked to show. The background opens the save prompt again
+ * each time the tab changes (its page loading, its title or icon), and the prompt draws itself only
+ * once the background has answered four questions. When a save finished meanwhile, "Login saved"
+ * showed and then the prompt, asked for before the save, drew itself over it, and its Save did
+ * nothing more. A prompt now draws itself only while it's still the latest thing asked for.
+ */
+let keykeeperShown = 0;
 
 const urlParams = new URLSearchParams(globalThis.location.search);
 const trustedParentOrigin = urlParams.get("parentOrigin");
@@ -182,6 +190,8 @@ async function initNotificationBar(message: NotificationBarWindowMessage) {
   }
 
   notificationBarIframeInitData = initData;
+  // Keykeeper: this prompt is now the latest (keykeeperShown).
+  const shown = ++keykeeperShown;
 
   if (initData.isConfirmation) {
     return handleSaveCipherConfirmation({
@@ -269,6 +279,10 @@ async function initNotificationBar(message: NotificationBarWindowMessage) {
       sendPlatformMessage({ command: "bgGetCollectionData", orgId }, resolve),
     ),
   ]).then(([organizations, folders, ciphers, collections]) => {
+    // Keykeeper: a confirmation or another prompt came while the background answered.
+    if (shown !== keykeeperShown) {
+      return;
+    }
     notificationBarIframeInitData = {
       ...notificationBarIframeInitData,
       organizations,
@@ -371,6 +385,8 @@ function openViewVaultItemPopout(cipherId: string) {
 }
 
 function handleSaveCipherConfirmation(message: NotificationBarWindowMessage) {
+  // Keykeeper: the confirmation is now the latest, over any prompt still waiting (keykeeperShown).
+  keykeeperShown++;
   const { theme, type } = notificationBarIframeInitData;
   const { error, data } = message;
   const { cipherId, task, itemName } = data || {};
