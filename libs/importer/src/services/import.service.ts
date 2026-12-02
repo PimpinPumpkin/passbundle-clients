@@ -715,12 +715,14 @@ export class ImportService implements ImportServiceAbstraction {
     Object.entries(errorResponse.validationErrors).forEach(([key, value], index) => {
       let item;
       let itemType;
-      const i = Number(key.match(/[0-9]+/)[0]);
+      // Keykeeper: a key may name no item (PassBundle's server keys its own
+      // refusals ""), so neither match is certain.
+      const i = Number(key.match(/[0-9]+/)?.[0]);
 
-      switch (key.match(/^\w+/)[0]) {
+      switch (key.match(/^\w+/)?.[0]) {
         case "Ciphers":
           item = importResult.ciphers[i];
-          itemType = toCipherTypeName(item.type);
+          itemType = item == null ? null : toCipherTypeName(item.type);
           break;
         case "Folders":
           item = importResult.folders[i];
@@ -730,12 +732,17 @@ export class ImportService implements ImportServiceAbstraction {
           item = importResult.collections[i];
           itemType = "Collection";
           break;
-        default:
-          return;
       }
 
       if (index > 0) {
         errorMessage += "\n\n";
+      }
+
+      // Keykeeper: for a key that isn't one of the items sent, the server's
+      // own message, as it gave it.
+      if (item == null) {
+        errorMessage += value.join("\n\n");
+        return;
       }
 
       if (itemType !== "Folder" && itemType !== "Collection") {

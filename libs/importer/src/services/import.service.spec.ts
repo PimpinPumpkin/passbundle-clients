@@ -15,6 +15,7 @@ import {
   CollectionTypes,
 } from "@bitwarden/common/admin-console/models/collections";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
+import { ErrorResponse } from "@bitwarden/common/models/response/error.response";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { SdkService } from "@bitwarden/common/platform/abstractions/sdk/sdk.service";
@@ -974,6 +975,102 @@ describe("ImportService", () => {
       const request = importApiService.postImportCiphers.mock.calls[0][0];
       expect(sent(request)).toEqual({ Router: ["2.Network"], "Front desk": ["2.Office"] });
       expect(request.folderRelationships).toHaveLength(2);
+    });
+  });
+
+  // Keykeeper: PassBundle's server keys its own refusals "" (no item), which
+  // the error dialog used to show as "Cannot read properties of null".
+  describe("an import the server refuses", () => {
+    const userId = Utils.newGuid() as UserId;
+
+    /** Two logins, Mail and Router, and a folder, Network. */
+    function file(): Importer {
+      const result = new ImportResult();
+      result.success = true;
+      result.ciphers = [
+        createCipher({ name: "Mail", type: CipherType.Login }),
+        createCipher({ name: "Router", type: CipherType.Login }),
+      ];
+      result.folders = [Object.assign(new FolderView(), { name: "Network" })];
+      result.folderRelationships = [[1, 0]];
+      return { organizationId: null, parse: async () => result } as unknown as Importer;
+    }
+
+    /** What the server refuses the import with, as the API turns its reply into an error. */
+    function refuseWith(reply: object) {
+      importApiService.postImportCiphers.mockRejectedValue(new ErrorResponse(reply, 400));
+    }
+
+    beforeEach(() => {
+      accountService.activeAccount$ = of({ id: userId } as any);
+      (restrictedItemTypesService as any).restricted$ = of([]);
+      keyService.userKey$.mockReturnValue(of(null));
+      cipherService.encryptMany.mockResolvedValue([]);
+      folderService.encrypt.mockImplementation(async (view) =>
+        Object.assign(new Folder(), { id: "", name: new EncString(`2.${view.name}`) }),
+      );
+    });
+
+    it("shows the server's own message when the refusal names no item", async () => {
+      const message = "The import couldn't be saved, so nothing was imported. Try again.";
+      // As passbundle-server sends every refusal (src/error.rs).
+      refuseWith({
+        message,
+        validationErrors: { "": [message] },
+        errorModel: { message, object: "error" },
+        error: "",
+        error_description: "",
+        exceptionMessage: null,
+        exceptionStackTrace: null,
+        innerExceptionMessage: null,
+        object: "error",
+      });
+
+      await expect(importService.import(file(), "", null, null, false)).rejects.toThrow(
+        new Error(message),
+      );
+    });
+
+    it("names each item the server refused, as before", async () => {
+      // As passbundle-server sends a note that's too long (validate_cipher_data).
+      refuseWith({
+        message: "The model state is invalid.",
+        validationErrors: {
+          "Ciphers[1].Notes": [
+            "The field Notes exceeds the maximum encrypted value length of 10000 characters.",
+          ],
+          "Folders[0].Name": ["The field Name is too long."],
+        },
+        object: "error",
+      });
+
+      await expect(importService.import(file(), "", null, null, false)).rejects.toThrow(
+        new Error(
+          '[2] [Login] "Router": The field Notes exceeds the maximum encrypted value length of 10000 characters.' +
+            "\n\n" +
+            '[Folder] "Network": The field Name is too long.',
+        ),
+      );
+    });
+
+    it("shows the server's message for a key it can't match to an item, with the items it names", async () => {
+      refuseWith({
+        message: "The model state is invalid.",
+        validationErrors: {
+          "Ciphers[0].Name": ["The field Name is required."],
+          "": ["Nothing was imported."],
+          "Ciphers[7].Name": ["The field Name is required."],
+        },
+        object: "error",
+      });
+
+      await expect(importService.import(file(), "", null, null, false)).rejects.toThrow(
+        new Error(
+          '[1] [Login] "Mail": The field Name is required.' +
+            "\n\nNothing was imported." +
+            "\n\nThe field Name is required.",
+        ),
+      );
     });
   });
 });
