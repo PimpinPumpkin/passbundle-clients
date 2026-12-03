@@ -269,6 +269,41 @@ describe("what a phone's MDM sets, on the install command's card", () => {
     },
   );
 
+  it("the checkbox for offline vaults goes with the command: off at first, then the flag and local_vaults", async () => {
+    const fixture = await render([business(1)], enrollment);
+    const box = page(fixture).querySelector<HTMLInputElement>(
+      '[data-testid="org-install-local-vaults"]',
+    )!;
+    const command = () =>
+      page(fixture).querySelector('[data-testid="org-install-command"]')!.textContent!;
+
+    expect(box.checked).toBe(false);
+    expect(command()).not.toMatch(/AllowLocalVaults/);
+    box.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(command()).toMatch(/ -AllowLocalVaults$/);
+    expect(phoneValues(fixture)).toEqual([
+      ["server_url", "https://vault.example.test"],
+      ["org_key_fingerprint", FINGERPRINT],
+      ["local_vaults", "on"],
+    ]);
+  });
+
+  it.each([
+    ["someone the server doesn't show the command to", () => new Error("Not found")],
+    [
+      "an admin of an MSP's client, whose command is in the MSP's console",
+      () => ({ provider: "Northwind IT", removedSinceToken: 0 }),
+    ],
+  ])("%s doesn't see the checkbox either", async (_who, answer) => {
+    const other = await render([business(1)], answer());
+
+    expect(page(other).querySelector('[data-testid="org-install-local-vaults"]')).toBeNull();
+    expect(page(other).textContent).not.toContain("offline vaults");
+  });
+
   it("a family's owner, who has no install command, sees nothing for phones either, which a business's owner sees", async () => {
     const ownersCard = await render([business(0)], enrollment);
     expect(phoneValues(ownersCard)).toHaveLength(2);

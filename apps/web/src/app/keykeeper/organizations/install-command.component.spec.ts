@@ -165,3 +165,119 @@ describe("KeykeeperInstallCommandComponent, what a phone's MDM sets", () => {
     expect(page().textContent).not.toContain("not-a-fingerprint");
   });
 });
+
+describe("KeykeeperInstallCommandComponent, allowing offline vaults", () => {
+  let fixture: ComponentFixture<KeykeeperInstallCommandComponent>;
+  let platformUtils: MockProxy<PlatformUtilsService>;
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function render(prefix = "msp-install", browserAutofill?: string) {
+    platformUtils = mock<PlatformUtilsService>();
+    await TestBed.configureTestingModule({
+      imports: [KeykeeperInstallCommandComponent],
+      providers: [
+        { provide: I18nService, useValue: keykeeperI18n },
+        { provide: PlatformUtilsService, useValue: platformUtils },
+        { provide: ToastService, useValue: mock<ToastService>() },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(KeykeeperInstallCommandComponent);
+    fixture.componentRef.setInput("token", TOKEN);
+    fixture.componentRef.setInput("parts", parts);
+    fixture.componentRef.setInput("serverUrl", "https://vault.example.test/");
+    fixture.componentRef.setInput("whose", "Acme Dental's");
+    fixture.componentRef.setInput("joins", "Acme Dental");
+    fixture.componentRef.setInput("testIdPrefix", prefix);
+    fixture.componentRef.setInput("browserAutofill", browserAutofill);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const page = () => fixture.nativeElement as HTMLElement;
+  const box = (prefix = "msp-install") =>
+    page().querySelector<HTMLInputElement>(`[data-testid="${prefix}-local-vaults"]`)!;
+  const command = (prefix = "msp-install") =>
+    page().querySelector(`[data-testid="${prefix}-command"]`)!.textContent!;
+  const phoneKeys = (prefix = "msp-install") =>
+    Array.from(page().querySelectorAll(`[data-testid="${prefix}-phone-setting"]`)).map((row) => [
+      row.getAttribute("data-key"),
+      row.querySelector(`[data-testid="${prefix}-phone-value"]`)?.textContent?.trim(),
+    ]);
+  async function choose(platform: string) {
+    const choice = Array.from(page().querySelectorAll<HTMLElement>("bit-toggle")).find(
+      (t) => t.textContent?.trim() === platform,
+    )!;
+    choice.querySelector<HTMLInputElement>("input")!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+  async function click(prefix = "msp-install") {
+    box(prefix).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it("is a checkbox, off when the panel opens, in plain words, and every command is without the flag", async () => {
+    await render();
+
+    expect(box().type).toBe("checkbox");
+    expect(box().checked).toBe(false);
+    const label = box().closest("label")!.textContent!.replace(/\s+/g, " ").trim();
+    expect(label).toBe("Allow offline vaults on these devices");
+    expect(page().textContent).not.toMatch(/seamless/i);
+    for (const platform of ["Windows", "Mac", "Linux"]) {
+      await choose(platform);
+      expect(command()).not.toMatch(/local/i);
+    }
+    expect(phoneKeys().map(([key]) => key)).toEqual(["server_url", "org_key_fingerprint"]);
+  });
+
+  it("adds the flag to the command for each kind of computer, and local_vaults on to the phone settings", async () => {
+    await render();
+    await click();
+
+    expect(box().checked).toBe(true);
+    await choose("Windows");
+    expect(command()).toMatch(/ -OrgKey '[A-Za-z0-9_-]{43}' -AllowLocalVaults$/);
+    await choose("Linux");
+    expect(command()).toMatch(/ --org-key '[A-Za-z0-9_-]{43}' --allow-local-vaults$/);
+    await choose("Mac");
+    expect(command()).toMatch(/ --allow-local-vaults > PassBundle\.mobileconfig$/);
+    expect(
+      page().querySelector('[data-testid="msp-install-app-command"]')!.textContent!.trim(),
+    ).toBe("./install-passbundle.sh");
+    expect(phoneKeys()).toEqual([
+      ["server_url", "https://vault.example.test"],
+      ["org_key_fingerprint", parts.fingerprint],
+      ["local_vaults", "on"],
+    ]);
+
+    // Its value copies like the others.
+    const row = page().querySelector(
+      '[data-testid="msp-install-phone-setting"][data-key="local_vaults"]',
+    )!;
+    row.querySelector("button")!.click();
+    expect(platformUtils.copyToClipboard).toHaveBeenCalledWith("on");
+
+    // Off again: gone from both.
+    await click();
+    expect(command()).not.toMatch(/local/i);
+    expect(phoneKeys().map(([key]) => key)).toEqual(["server_url", "org_key_fingerprint"]);
+  });
+
+  it("goes after the organization's autofill options when both are on", async () => {
+    await render("msp-install", "off");
+    await click();
+
+    expect(command()).toMatch(/ -DisableCardAutofill -DisableAddressAutofill -AllowLocalVaults$/);
+  });
+
+  it("is on a company's own Joining and security page too", async () => {
+    await render("org-install");
+    await click("org-install");
+
+    expect(command("org-install")).toMatch(/ -AllowLocalVaults$/);
+    expect(phoneKeys("org-install").map(([key]) => key)).toContain("local_vaults");
+  });
+});

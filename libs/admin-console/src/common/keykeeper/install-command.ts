@@ -37,11 +37,15 @@ export type InstallCommandParts = { secret: string; fingerprint: string };
 
 /**
  * What the command sets besides joining: the organization's choices for the
- * browsers. With `browserAutofillOff`, the scripts turn off Chrome's, Edge's,
- * and Firefox's own card and address autofill by policy (DESIGN.md,
- * "Addresses and cards").
+ * browsers, and for our apps. With `browserAutofillOff`, the scripts turn off
+ * Chrome's, Edge's, and Firefox's own card and address autofill by policy
+ * (DESIGN.md, "Addresses and cards"). With `allowLocalVaults`, they let
+ * people make vaults that are only on their computer, which our apps
+ * otherwise refuse wherever the command set the server or the key
+ * fingerprint, and the phone settings say the same (DESIGN.md, "The managed
+ * setting (piece 6)").
  */
-export type InstallCommandOptions = { browserAutofillOff?: boolean };
+export type InstallCommandOptions = { browserAutofillOff?: boolean; allowLocalVaults?: boolean };
 
 /** The organization's setting, as the install command's options. */
 export function installOptionsFor(browserAutofill: string | undefined): InstallCommandOptions {
@@ -95,6 +99,7 @@ export function installCommand(
       ? []
       : [`-JoinSecret ${quote(parts.secret)} -OrgKey ${quote(parts.fingerprint)}`]),
     ...(options?.browserAutofillOff ? ["-DisableCardAutofill -DisableAddressAutofill"] : []),
+    ...(options?.allowLocalVaults ? ["-AllowLocalVaults"] : []),
   ];
   return command.join(" ");
 }
@@ -134,6 +139,7 @@ export function installSteps(
           `--org-key ${shellLiteral(parts.fingerprint)}`,
         ]),
     ...(options?.browserAutofillOff ? ["--disable-card-autofill --disable-address-autofill"] : []),
+    ...(options?.allowLocalVaults ? ["--allow-local-vaults"] : []),
   ].join(" ");
   if (platform === "linux") {
     return { command: `./${scripts.unix} ${args}` };
@@ -153,16 +159,19 @@ export type PhoneSetting = { key: string; value: string };
 /**
  * What a phone's MDM sets for our app, next to the install command: the
  * server, and the organization's key fingerprint, the one key the app
- * enrolls people's account recovery to at unlock. The keys are the ones the
- * apps read (passbundle-apps: Android's managed configuration,
- * app_restrictions.xml, and the iPhone app's managed app configuration), and
- * the values are the command's, checked the same way. Null when there's no
- * fingerprint, or either value isn't what it should be. See DESIGN.md,
- * "Enrolling at unlock", "Our apps".
+ * enrolls people's account recovery to at unlock; and with
+ * `allowLocalVaults`, `local_vaults` "on", as the command's flag says for
+ * computers. The keys are the ones the apps read (passbundle-apps:
+ * Android's managed configuration, app_restrictions.xml, and the iPhone
+ * app's managed app configuration), and the values are the command's,
+ * checked the same way. Null when there's no fingerprint, or either value
+ * isn't what it should be. See DESIGN.md, "Enrolling at unlock", "Our apps",
+ * and "The managed setting (piece 6)".
  */
 export function phoneSettings(
   serverUrl: string,
   parts?: InstallCommandParts | null,
+  options?: InstallCommandOptions,
 ): PhoneSetting[] | null {
   const url = serverUrl.replace(/\/+$/, "");
   if (parts == null || !SERVER_URL.test(url) || !TOKEN.test(parts.fingerprint)) {
@@ -171,6 +180,7 @@ export function phoneSettings(
   return [
     { key: "server_url", value: url },
     { key: "org_key_fingerprint", value: parts.fingerprint },
+    ...(options?.allowLocalVaults ? [{ key: "local_vaults", value: "on" }] : []),
   ];
 }
 

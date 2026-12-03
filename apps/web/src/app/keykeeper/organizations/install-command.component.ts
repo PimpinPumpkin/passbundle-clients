@@ -26,7 +26,10 @@ export type ShownInstallParts = InstallCommandParts & { phrase?: string[] | null
  * managed settings only from a profile an MDM installs, so its command makes
  * that profile, and a second one installs the app. Below it, what a phone's
  * MDM sets for our app: the same server and key fingerprint, under the keys
- * the phone apps read (install-command.ts, phoneSettings). Used by the MSP
+ * the phone apps read (install-command.ts, phoneSettings). A checkbox, off
+ * each time, adds the flag that allows vaults that are only on the device
+ * to each command, and `local_vaults` to the phone settings (DESIGN.md, "The
+ * managed setting (piece 6)"). Used by the MSP
  * console for each client and by a company's own Settings page, so whoever
  * sees the command sees them, and nobody else. See DESIGN.md, "Onboarding
  * through the RMM" and "Enrolling at unlock".
@@ -83,6 +86,23 @@ export type ShownInstallParts = InstallCommandParts & { phrase?: string[] | null
         setting says, in every profile on the computer.
       </p>
     }
+    <div class="tw-mb-3">
+      <label class="tw-flex tw-items-center tw-gap-2">
+        <input
+          type="checkbox"
+          bitCheckbox
+          [checked]="allowLocalVaults()"
+          (change)="allowLocalVaults.set(!allowLocalVaults())"
+          [attr.data-testid]="testId('local-vaults')"
+        />
+        <span bitTypography="body2">Allow offline vaults on these devices</span>
+      </label>
+      <p bitTypography="helper" class="tw-mb-0">
+        People can then make a vault that stays on their computer or phone and never reaches this
+        server. Without it, our apps don't let them make one on devices this command or the phone
+        settings below set up.
+      </p>
+    </div>
     @if (steps(); as s) {
       <pre
         class="tw-whitespace-pre-wrap tw-break-all tw-rounded tw-bg-background-alt tw-p-3 tw-text-sm"
@@ -172,6 +192,16 @@ export class KeykeeperInstallCommandComponent {
   readonly browserAutofill = input<string | undefined>(undefined);
 
   protected readonly platform = signal<InstallPlatform>("windows");
+  /**
+   * Whether the command and the phone settings allow vaults that are only on
+   * the device: off each time the panel opens, and not saved.
+   */
+  protected readonly allowLocalVaults = signal(false);
+  /** The command's options: the organization's browser setting, and the checkbox. */
+  private readonly options = computed(() => ({
+    ...installOptionsFor(this.browserAutofill()),
+    allowLocalVaults: this.allowLocalVaults(),
+  }));
   protected readonly refused = INSTALL_COMMAND_REFUSED;
   protected readonly profileScript = MAC_PROFILE_SCRIPT;
   /** The scripts' names, which carry the product's name, from the brand. */
@@ -188,11 +218,16 @@ export class KeykeeperInstallCommandComponent {
       this.serverUrl(),
       this.token(),
       this.parts(),
-      installOptionsFor(this.browserAutofill()),
+      this.options(),
     ),
   );
-  /** What a phone's MDM sets for the app: this server and the command's key fingerprint. */
-  protected readonly phones = computed(() => phoneSettings(this.serverUrl(), this.parts()));
+  /**
+   * What a phone's MDM sets for the app: this server and the command's key
+   * fingerprint, and `local_vaults` while the checkbox is on.
+   */
+  protected readonly phones = computed(() =>
+    phoneSettings(this.serverUrl(), this.parts(), this.options()),
+  );
   /** Whether the command turns off the browsers' card and address autofill. */
   protected readonly autofillOff = computed(
     () => installOptionsFor(this.browserAutofill()).browserAutofillOff === true,

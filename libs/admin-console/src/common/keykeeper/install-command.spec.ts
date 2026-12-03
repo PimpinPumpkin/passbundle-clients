@@ -262,3 +262,74 @@ describe("phoneSettings", () => {
     },
   );
 });
+
+describe("allowing vaults that are only on the device", () => {
+  const scripts = {
+    windows: "Install-PassBundle.ps1",
+    unix: "install-passbundle.sh",
+    macProfile: "PassBundle.mobileconfig",
+  };
+  const parts = { secret: token.replace("a", "s"), fingerprint: token.replace("a", "f") };
+  const server = "https://vault.example.com";
+
+  it("adds each script's flag at the end of each command, and nothing else", () => {
+    const allow = { allowLocalVaults: true };
+    expect(installCommand(scripts.windows, server, token, parts, allow)).toBe(
+      `.\\Install-PassBundle.ps1 -ServerUrl 'https://vault.example.com' -EnrollmentToken '${token}' -JoinSecret '${parts.secret}' -OrgKey '${parts.fingerprint}' -AllowLocalVaults`,
+    );
+    expect(installSteps("linux", scripts, server, token, parts, allow)).toEqual({
+      command: `./install-passbundle.sh --server-url 'https://vault.example.com' --enrollment-token '${token}' --join-secret '${parts.secret}' --org-key '${parts.fingerprint}' --allow-local-vaults`,
+    });
+    expect(installSteps("macos", scripts, server, token, parts, allow)).toEqual({
+      command: `./make-profile.sh --server-url 'https://vault.example.com' --enrollment-token '${token}' --join-secret '${parts.secret}' --org-key '${parts.fingerprint}' --allow-local-vaults > PassBundle.mobileconfig`,
+      // The Mac's app command still carries nothing: the profile has it.
+      app: "./install-passbundle.sh",
+    });
+    // A command made before join secrets takes it too.
+    expect(installCommand(scripts.windows, server, token, null, allow)).toBe(
+      `.\\Install-PassBundle.ps1 -ServerUrl 'https://vault.example.com' -EnrollmentToken '${token}' -AllowLocalVaults`,
+    );
+  });
+
+  it("goes after the browsers' autofill options when both are on", () => {
+    const both = { browserAutofillOff: true, allowLocalVaults: true };
+    expect(installCommand(scripts.windows, server, token, parts, both)).toMatch(
+      / -DisableCardAutofill -DisableAddressAutofill -AllowLocalVaults$/,
+    );
+    expect(installSteps("linux", scripts, server, token, parts, both)?.command).toMatch(
+      / --disable-card-autofill --disable-address-autofill --allow-local-vaults$/,
+    );
+    expect(installSteps("macos", scripts, server, token, parts, both)?.command).toMatch(
+      / --disable-card-autofill --disable-address-autofill --allow-local-vaults > PassBundle\.mobileconfig$/,
+    );
+  });
+
+  it("is nowhere in a command without it", () => {
+    for (const options of [
+      undefined,
+      {},
+      { allowLocalVaults: false },
+      { browserAutofillOff: true },
+    ]) {
+      for (const platform of INSTALL_PLATFORMS) {
+        const steps = installSteps(platform, scripts, server, token, parts, options);
+        expect(steps?.command).not.toMatch(/local/i);
+        expect(steps?.app ?? "").not.toMatch(/local/i);
+      }
+    }
+  });
+
+  it("is local_vaults on in the phone settings, after the server and the fingerprint", () => {
+    expect(phoneSettings(server, parts, { allowLocalVaults: true })).toEqual([
+      { key: "server_url", value: server },
+      { key: "org_key_fingerprint", value: parts.fingerprint },
+      { key: "local_vaults", value: "on" },
+    ]);
+    expect(phoneSettings(server, parts, { allowLocalVaults: false })).toEqual([
+      { key: "server_url", value: server },
+      { key: "org_key_fingerprint", value: parts.fingerprint },
+    ]);
+    // Nothing for phones without a fingerprint, as before.
+    expect(phoneSettings(server, null, { allowLocalVaults: true })).toBeNull();
+  });
+});
